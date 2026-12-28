@@ -117,12 +117,19 @@ print.earthflux_result <- function(x, ...) {
 #' Summary of an earthflux_result
 #'
 #' One row per layer of the result: unit, number of valid cells, minimum,
-#' quartiles and maximum; and the flag records of the run by code.
+#' quartiles and maximum; the pixels of each anchor and the cells beyond
+#' the anchors (decisions M5-29 and M5-30); and the flag records of the run
+#' by code.
 #'
 #' @param object An `earthflux_result` (see [earthflux()]).
 #' @param ... Ignored.
 #' @return An object of class `summary.earthflux_result`: a list with
-#'   `layers` (data frame), `flags` (data frame `code`, `stage`,
+#'   `layers` (data frame), `anchors` (data frame `item`, `n`, `of`,
+#'   `percent`: pixels of the cold and hot anchors, cells with a datum
+#'   surface temperature below that of the cold anchor or above that of
+#'   the hot anchor, out of the cells with one, and cells with ETrF above
+#'   the threshold of the preset, out of the cells with ETrF; `NULL` for a
+#'   result without these counts), `flags` (data frame `code`, `stage`,
 #'   `severity`, `scope`, `target`, `n_flagged`), `preset` and `date`.
 #' @export
 #' @noRd
@@ -153,10 +160,46 @@ summary.earthflux_result <- function(object, ...) {
     stringsAsFactors = FALSE
   )
   structure(
-    list(layers = layers, flags = flags, preset = object$provenance$preset,
-         date = object$date),
+    list(layers = layers, anchors = summary_anchors(object), flags = flags,
+         preset = object$provenance$preset, date = object$date),
     class = "summary.earthflux_result"
   )
+}
+
+#' Anchors and cells beyond them, for summary.earthflux_result
+#'
+#' @param object An `earthflux_result`.
+#' @return A data frame (`item`, `n`, `of`, `percent`) or `NULL` when the
+#'   provenance has no counts of the cells beyond the anchors (a result of
+#'   an earlier version).
+#' @noRd
+summary_anchors <- function(object) {
+  cnt <- object$provenance$counts
+  px <- object$provenance$scene$anchor_pixels
+  if (is.null(px) || !all(c("ts_datum_valid", "colder_than_cold_anchor",
+                            "hotter_than_hot_anchor", "etrf_above_max") %in%
+                          names(cnt))) {
+    return(NULL)
+  }
+  n_etrf <- sum(!is.na(terra::values(object$layers[["etrf"]], mat = FALSE)))
+  etrf_max <- object$preset$et$etrf_max
+  pct <- function(k, of) if (of > 0) 100 * k / of else NA_real_
+  ts <- cnt[["ts_datum_valid"]]
+  out <- data.frame(
+    item = c("pixels of the cold anchor", "pixels of the hot anchor",
+             "cells colder than the cold anchor",
+             "cells hotter than the hot anchor",
+             sprintf("cells with ETrF above %g", etrf_max)),
+    n = as.integer(c(px$n_pixels[["cold"]], px$n_pixels[["hot"]],
+                     cnt[["colder_than_cold_anchor"]],
+                     cnt[["hotter_than_hot_anchor"]],
+                     cnt[["etrf_above_max"]])),
+    of = as.integer(c(NA, NA, ts, ts, n_etrf)),
+    stringsAsFactors = FALSE
+  )
+  out$percent <- c(NA, NA, pct(out$n[3L], ts), pct(out$n[4L], ts),
+                   pct(out$n[5L], n_etrf))
+  out
 }
 
 #' Print the summary of an earthflux_result
@@ -172,6 +215,19 @@ print.summary.earthflux_result <- function(x, ...) {
               x$preset$status))
   cat("Layers:\n")
   print(x$layers, row.names = FALSE, digits = 4, ...)
+  if (!is.null(x$anchors)) {
+    cat("\nAnchors and cells beyond them:\n")
+    a <- x$anchors
+    for (i in seq_len(nrow(a))) {
+      if (is.na(a$of[i])) {
+        cat(sprintf("  %s: %d%s\n", a$item[i], a$n[i],
+                    if (a$n[i] == 1L) " (single pixel)" else ""))
+      } else {
+        cat(sprintf("  %s: %d of %d (%.1f %%)\n", a$item[i], a$n[i],
+                    a$of[i], a$percent[i]))
+      }
+    }
+  }
   cat("\nFlags:\n")
   if (nrow(x$flags) == 0L) {
     cat("  none\n")

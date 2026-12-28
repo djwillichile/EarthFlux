@@ -28,8 +28,8 @@ mayúsculas (`EF_*`); las descripciones del registro, en inglés (en-GB,
 | Filas de inventario (propuestas por documento, §2) | 122 |
 | Códigos/condiciones distintos inventariados | 120 (119 con nombre + 1 sin nombre: "Rn negativo") |
 | Códigos tras normalizar (§3–§4) | **116** (112 de la normalización de M1 + `EF_SURF_LAI_ASSIGNED`, agregado en M4 con la opción `lai_nonveg`, MP-06, + `EF_WS_GRIDDED_FORCING`, agregado en M5 con el forzamiento ERA5 vía Open-Meteo, M5-07, + `EF_H_ZOM_UNDEFINED`, agregado en M5 con `earthflux()`, M5-13, y **retirado** por M5-24 con su bit ocupado, + `EF_H_TERRAIN_RULE_APPLIED`, agregado con la regla de terreno de los presets, M5-25; §4.2, §7) |
-| Clase I — inequívocos, sin umbral: registrables con su módulo | **78** (69 registrados + 8 pendientes + 1 retirado al 2026-11-11, §4.4; incluye `EF_SURF_VIEW_ANGLE_HIGH`, pasado de la clase II con su umbral como opción explícita, M5-26) |
-| Clase II — requieren umbral (o verificación de fuente): `TODO`, no registrar | **34** |
+| Clase I — inequívocos, sin umbral: registrables con su módulo | **79** (70 registrados + 8 pendientes + 1 retirado al 2026-12-28, §4.4; incluye `EF_SURF_VIEW_ANGLE_HIGH` y `EF_ET_ETRF_IMPLAUSIBLE`, pasados de la clase II con su umbral como opción explícita, M5-26 y M5-30) |
+| Clase II — requieren umbral (o verificación de fuente): `TODO`, no registrar | **33** |
 | Clase III — imposibilidad física/lógica: **error** en el núcleo; flag `critical` solo en módulos de datos | **4** |
 | Fusiones (mismo hecho, nombres distintos) | 5 (eliminan 5 códigos) |
 | Retiros por herencia (anclas) | 4 |
@@ -512,7 +512,10 @@ evaluado, §6.3, punto 5) y ningún otro registro de celda las incluye.
 El 2026-11-11 (M5-26) `EF_SURF_VIEW_ANGLE_HIGH` pasa de la clase II a la
 clase I con su umbral como opción explícita sin defecto (`view_angle_max`)
 y se registra en `ef_flags_surface()` con el bit 16 de `SURF` (§4.4, §7,
-punto 2). Total registrado: 73 códigos (§4.4). Las demás filas de
+punto 2). El 2026-12-28 (M5-30) `EF_ET_ETRF_IMPLAUSIBLE` pasa también
+de la clase II a la clase I con su umbral como opción explícita de los
+presets (`et$etrf_max` = 1,1) y se registra en `ef_flags_workflow()` con
+el bit 6 de `ET`. Total registrado: 74 códigos (§4.4). Las demás filas de
 este catálogo siguen sin registrar y se registran según §7.
 
 #### `EF_INPUT_` (1)
@@ -673,7 +676,7 @@ este catálogo siguen sin registrar y se registran según §7.
 | `EF_ET_PERIOD_SINGLE_DATE` | `EF_ETRF_SINGLE_DATE` | prefijo + renombre | I | warning | cell | 3 | Ídem |
 | `EF_ET_PERIOD_SPLINE_OVERSHOOT` | `EF_ETRF_SPLINE_OVERSHOOT` | prefijo + renombre | I | warning | cell | 4 | Solo con interpolación spline |
 | `EF_ET_PERIOD_ETR24_FILLED` | `EF_ETR24_FILLED` | prefijo + renombre | I | info | cell, object | 5 | Sin `fill.gaps`: `earthflux_missing_input` |
-| `EF_ET_ETRF_IMPLAUSIBLE` | `EF_ETRF_IMPLAUSIBLE` | prefijo | II | warning | cell | libre | ET-D5; indicios terciarios/secundarios no bastan |
+| `EF_ET_ETRF_IMPLAUSIBLE` | `EF_ETRF_IMPLAUSIBLE` | prefijo | I (registrado; `ef_flags_workflow()`, levantado por `workflow_etrf_max()` en `earthflux()`; M5-30, antes II) | warning | cell | 6 | Umbral = opción `et$etrf_max` del preset (1,1, extremo del rango esperado del manual, p. 35, usado como marca; `CANDIDATA` como control); valores conservados. ET-D5 (rango plausible verificado) sigue abierta |
 | `EF_ET_PERIOD_GAP_LONG` | `EF_ETRF_GAP_LONG` | prefijo + renombre | II | warning | cell | libre | ET-D10 |
 
 ### 4.3 Códigos retirados por herencia (R-HER, C7)
@@ -751,6 +754,21 @@ negativo (`test-modis-surface.R`, `test-earthflux.R`) y sale de la guardia
 de clase II (34 códigos): **73 códigos** registrados, 69 de clase I
 (`SURF` 16); la clase I suma 78 = 69 registrados + 8 pendientes + 1
 retirado; la clase II, 34.
+
+ETrF sobre el umbral de los presets (M5-30, 2026-12-28):
+`EF_ET_ETRF_IMPLAUSIBLE` pasa de la clase II a la **clase I** por decisión
+del autor, como `EF_SURF_VIEW_ANGLE_HIGH`: el umbral es la opción explícita
+`et$etrf_max` de los presets (1,1: extremo superior del rango esperado de
+ETrF del manual SEBAL-Idaho, "perhaps up to 1.1", p. 35, usado como
+marca, `CANDIDATA` como umbral de control), de modo que el flag significa
+"ETrF sobre el umbral elegido", no un rango plausible verificado (ET-D5
+sigue abierta; excepción explícita a §7, punto 2, registrada). Lo levanta
+`workflow_etrf_max()` y se registra en `ef_flags_workflow()` (`warning`,
+`cell`, **bit 6 de `ET`**, el siguiente libre de §6.4); el núcleo
+(`ef_diagnose_et()`) no cambia. Tests positivo y negativo en
+`test-earthflux.R`; sale de la guardia de clase II: **74 códigos**
+registrados, 70 de clase I (`ET` 2); la clase I suma 79 = 70 registrados
++ 8 pendientes + 1 retirado; la clase II, 33.
 
 Superficie (M4, 2026-11-04): los 14 `EF_SURF_*` de clase I y el de clase
 III están registrados en `ef_flags_surface()` (`R/modis-qa.R`): 12
@@ -974,7 +992,7 @@ reutiliza ni se renumera (aunque el código se retire).
 | 3 | `EF_SURF_NOT_PRODUCED` | `EF_GWR_OUTSIDE_HULL` | `EF_RAD_RS_GT_RA` | `EF_G_AVAILABLE_NONPOSITIVE` | `EF_H_WIND_FLOOR_APPLIED` | `EF_ET_PERIOD_SINGLE_DATE` |
 | 4 | `EF_SURF_DN_OUT_OF_RANGE` | `EF_GWR_FEW_NEIGHBOURS` | `EF_RAD_RN_NEGATIVE` | `EF_G_LOW_LAI_BRANCH` | `EF_H_USTAR_INVALID` | `EF_ET_PERIOD_SPLINE_OVERSHOOT` |
 | 5 | `EF_SURF_LAI_NONVEG` | `EF_GWR_LOCAL_SINGULAR` | libre | libre | `EF_H_PIXEL_NOT_CONVERGED` | `EF_ET_PERIOD_ETR24_FILLED` |
-| 6 | `EF_SURF_QA_OTHER` | `EF_GWR_OUT_OF_DOMAIN` | | | `EF_H_DT_EXTRAPOLATED_HOT` | libre |
+| 6 | `EF_SURF_QA_OTHER` | `EF_GWR_OUT_OF_DOMAIN` | | | `EF_H_DT_EXTRAPOLATED_HOT` | `EF_ET_ETRF_IMPLAUSIBLE` (M5-30) |
 | 7 | `EF_SURF_CLOUD_ADJACENT` | libre | | | `EF_H_DT_EXTRAPOLATED_COLD` | |
 | 8 | `EF_SURF_SNOW` | | | | `EF_H_NEGATIVE` | |
 | 9 | `EF_SURF_WATER` | | | | `EF_H_GT_AVAILABLE` | |
@@ -985,7 +1003,7 @@ reutiliza ni se renumera (aunque el código se retire).
 | 14 | `EF_SURF_ALBEDO_GT1` | | | | | |
 | 15 | `EF_SURF_LAI_ASSIGNED` | | | | | |
 | 16 | `EF_SURF_VIEW_ANGLE_HIGH` (M5-26) | | | | | |
-| 17–30 | libres | 7–30 libres | 5–30 libres | 5–30 libres | 12–30 libres | 6–30 libres |
+| 17–30 | libres | 7–30 libres | 5–30 libres | 5–30 libres | 12–30 libres | 7–30 libres |
 
 Ocupación si se registraran **todos** los códigos `cell` (incluidos los
 de clase II): `SURF` 23/31 (sin cambio con `EF_SURF_VIEW_ANGLE_HIGH`, que ya contaba), `GWR` 9/31, `RAD` 6/31, `G` 7/31, `H` 13/31,
@@ -1073,7 +1091,10 @@ Cada resultado (`earthflux_result`, `earthflux_surface`,
    decidida por el autor y registrada: `EF_SURF_VIEW_ANGLE_HIGH` (M5-26,
    2026-11-11), reclasificado como clase I porque su umbral es una opción
    obligatoria sin defecto (`view_angle_max`), con el valor de los presets
-   `CANDIDATA` en la procedencia.
+   `CANDIDATA` en la procedencia; y `EF_ET_ETRF_IMPLAUSIBLE` (M5-30,
+   2026-12-28), por la misma razón: su umbral es la opción `et$etrf_max`
+   de los presets (1,1, rango esperado del manual, p. 35, `CANDIDATA` como
+   control), registrada en la procedencia; el núcleo no lo evalúa.
 3. **Clase I-m**: se registra con el método, que a su vez exige `VERIFICADA`. Excepciones explícitas, decididas por el autor y registradas: `EF_G_LOW_LAI_BRANCH` (M2, `DECISIONS.md` §1.0), `EF_H_ZOM_FLOOR_APPLIED` (M5-24) y `EF_H_TERRAIN_RULE_APPLIED` (M5-25), registrados con su regla `CANDIDATA`.
 4. **Clase III**: se registra junto con la contraparte de error del núcleo
    y la política que excluye por defecto; los tests cubren ambos caminos.

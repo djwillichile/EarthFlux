@@ -13,8 +13,9 @@ reg <- ef_flag_registry_build()
 # Class II codes (dev/specs/flags.md section 4.2): they need a threshold
 # with a documented reference and must not be registered (section 7, point 7;
 # test R10). The change that registers one of them removes it from here
-# (EF_SURF_VIEW_ANGLE_HIGH left on 2026-11-11: class I with its threshold as
-# an explicit option, decision M5-26).
+# (EF_SURF_VIEW_ANGLE_HIGH left on 2026-11-11 and EF_ET_ETRF_IMPLAUSIBLE on
+# 2026-12-28: class I with the threshold as an explicit option, decisions
+# M5-26 and M5-30).
 class_ii_guard <- c(
   "EF_SURF_LST_ERROR", "EF_SURF_EMIS_ERROR",
   "EF_SURF_COMPOSITE_LAG", "EF_SURF_AGG_INCOMPLETE",
@@ -30,7 +31,7 @@ class_ii_guard <- c(
   "EF_ANCHOR_FEW_CANDIDATES", "EF_ANCHOR_CONTRAST_LOW",
   "EF_ANCHOR_COLD_PARTIAL_COVER", "EF_ANCHOR_HOT_RECENT_RAIN",
   "EF_H_WIND_LOW", "EF_H_STABILITY_STRONG",
-  "EF_ET_ETRF_IMPLAUSIBLE", "EF_ET_PERIOD_GAP_LONG"
+  "EF_ET_PERIOD_GAP_LONG"
 )
 
 test_that("the registry has the documented columns and types", {
@@ -88,7 +89,7 @@ test_that("R9: critical codes declare an error counterpart or object scope", {
 })
 
 test_that("R10: class II codes are not registered", {
-  expect_length(class_ii_guard, 34L)
+  expect_length(class_ii_guard, 33L)
   expect_identical(intersect(reg$code, class_ii_guard), character(0))
 })
 

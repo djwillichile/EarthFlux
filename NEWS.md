@@ -134,6 +134,30 @@
   degrees (96.7 % valid) and Aqua at 42 degrees (93.3 %), so Aqua is now
   used; on 2019-02-14 Terra (15 degrees) is kept.
 
+* Presets `idaho2002_elev` and `idaho2002_flat` version 6: diagnostics of
+  the anchors and of ETrF, results unchanged (decisions M5-29 and M5-30,
+  open question A-M5-1).
+  * Cells with ETrF above `et$etrf_max = 1.1` are flagged with
+    `EF_ET_ETRF_IMPLAUSIBLE` (warning, cell scope, bit 6 of the ET word;
+    moved from class II to class I with its threshold as an option of the
+    presets). Values are unchanged. 1.1 is the upper end of the ETrF range
+    that the SEBAL Idaho manual expects ("perhaps up to 1.1", p. 35); it
+    is used as a mark, not as a limit.
+  * `earthflux()` warns (`earthflux_anchor_single_pixel_warning`) when the
+    cold or the hot anchor rests on a single pixel (the object flag
+    `EF_ANCHOR_SINGLE_PIXEL`). The warning gives the share of cells beyond
+    that anchor, also recorded in `provenance$scene$anchor_pixels`.
+  * New counts in the provenance: `ts_datum_valid`,
+    `colder_than_cold_anchor`, `hotter_than_hot_anchor` and
+    `etrf_above_max`.
+  * `summary()` gains a section *Anchors and cells beyond them* with the
+    pixels of each anchor, the cells colder than the cold anchor or hotter
+    than the hot anchor, and the cells with ETrF above the threshold.
+  * Cauquenes on 2019-02-14 (`dev/verification/etrf-above-cold-anchor.md`):
+    the cold anchor is one pixel and 16.5 % of the cells are colder than
+    it. 14.1 % (`elev`) and 14.6 % (`flat`) of the cells are flagged with
+    ETrF above 1.1, against 1.4 % in the Maule region.
+
 * The example scene `cauquenes_modis` is now of 14 February 2019 (Terra,
   MOD11A1), when the Cauquenes province was observed 12 to 18 degrees from
   nadir, instead of 15 February 2019, when Terra observed it at 61 to 62

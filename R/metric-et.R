@@ -543,8 +543,9 @@ ef_et_daily_etrf <- function(etrf, etr_24, reference) {
 #' with `etr_24 = 0`, ET_inst and ETa_24 may differ), with masks
 #' `!is.na(x) & x < 0`. Values are never modified. `LE < 0` needs no
 #' separate evaluation: it is equivalent to `ET_inst < 0` (flags.md C1).
-#' ETrF is not evaluated (no verified plausible range, decision ET-D5;
-#' `EF_ET_ETRF_IMPLAUSIBLE` is class II).
+#' ETrF is not evaluated here (no verified plausible range, decision
+#' ET-D5); the presets of `earthflux()` flag ETrF above their own threshold
+#' with `EF_ET_ETRF_IMPLAUSIBLE` (`workflow_etrf_max()`, decision M5-30).
 #'
 #' @param et_inst Numeric or `NULL`. Instantaneous ET \[mm h-1\], output of
 #'   `ef_et_inst()`. `NULL` if not evaluated.
@@ -587,8 +588,9 @@ ef_diagnose_et <- function(et_inst = NULL, eta_24 = NULL) {
 #' `ef_flag_rows()`, only in the change that implements the function raising
 #' it, its tests and its NEWS entry (dev/specs/flags.md section 7).
 #'
-#' `EF_ET_NEGATIVE` is raised by `ef_diagnose_et()`. The class II code
-#' `EF_ET_ETRF_IMPLAUSIBLE` is not registered (no verified threshold).
+#' `EF_ET_NEGATIVE` is raised by `ef_diagnose_et()`. `EF_ET_ETRF_IMPLAUSIBLE`
+#' is registered by `ef_flags_workflow()` (R/api-run.R): its threshold is
+#' an option of the presets, not of the core (decision M5-30).
 #'
 #' @return A data frame built with `ef_flag_rows()`.
 #' @noRd

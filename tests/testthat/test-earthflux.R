@@ -57,10 +57,34 @@ ewf_mock_no_network <- function(env = parent.frame()) {
   )
 }
 
+# The cold anchor of the packaged scene rests on a single pixel (as in the
+# Cauquenes diagnosis, dev/verification/etrf-above-cold-anchor.md): the
+# warning of decision M5-29 is muffled here and tested on its own.
 ewf_run <- function(...) {
-  expect_warning(res <- earthflux(...),
-                 class = "earthflux_unverified_preset_warning")
+  expect_warning(
+    res <- withCallingHandlers(
+      earthflux(...),
+      earthflux_anchor_single_pixel_warning = function(w) {
+        invokeRestart("muffleWarning")
+      }
+    ),
+    class = "earthflux_unverified_preset_warning"
+  )
   res
+}
+
+# Run earthflux() and collect its warnings (the preset warning and others).
+ewf_collect <- function(expr) {
+  w <- list()
+  value <- withCallingHandlers(
+    tryCatch(expr, error = function(e) e),
+    warning = function(cnd) {
+      w[[length(w) + 1L]] <<- cnd
+      invokeRestart("muffleWarning")
+    }
+  )
+  list(value = value,
+       classes = vapply(w, function(x) class(x)[1L], ""), warnings = w)
 }
 
 st <- ewf_state()
@@ -231,7 +255,7 @@ test_that("ef_presets() and ef_preset() describe the registered presets", {
   tab <- ef_presets()
   expect_s3_class(tab, "data.frame")
   expect_identical(tab$name, c("idaho2002_elev", "idaho2002_flat"))
-  expect_identical(tab$version, c("5", "5"))
+  expect_identical(tab$version, c("6", "6"))
   expect_identical(tab$status, c("CANDIDATA", "CANDIDATA"))
   e <- ef_preset("idaho2002_elev")
   f <- ef_preset("idaho2002_flat")
@@ -258,7 +282,13 @@ test_that("ef_presets() and ef_preset() describe the registered presets", {
                      rule(e$anchors$relax[[1]], "hot", 1)$value), c(0.8, 0.2))
   expect_identical(e$anchors$qa_exclude_codes,
                    c("EF_SURF_LAI_ASSIGNED", "EF_SURF_VIEW_ANGLE_HIGH"))
-  expect_identical(names(e$changes), as.character(1:5))
+  expect_identical(names(e$changes), as.character(1:6))
+  # version 6 (M5-29, M5-30): diagnostics only, threshold of ETrF 1.1
+  expect_identical(e$et$etrf_max, 1.1)
+  expect_identical(f$et$etrf_max, 1.1)
+  expect_true(all(c("M5-29", "M5-30") %in% e$decisions))
+  expect_match(e$unverified[["etrf_max"]], "p. 35", fixed = TRUE)
+  expect_match(e$unverified[["etrf_max"]], "(M5-30)", fixed = TRUE)
   # version 5 (M5-26, M5-27): Terra/Aqua chosen by the view angle, cells
   # observed at more than 40 degrees flagged; both CANDIDATA
   expect_identical(e$modis$lst_product, "auto_view_angle")
@@ -637,6 +667,139 @@ test_that("workflow_zom_floor() raises z_om to the minimum and keeps NA", {
                class = "earthflux_input_error")
 })
 
+test_that("ETrF above the threshold of the preset is flagged, unchanged (EF_ET_ETRF_IMPLAUSIBLE)", {
+  e <- val(res_e$layers$etrf)
+  hi <- !is.na(e) & e > 1.1
+  # the packaged scene has cells colder than its single-pixel cold anchor
+  expect_gt(sum(hi), 0L)
+  rec <- Filter(function(f) f$code == "EF_ET_ETRF_IMPLAUSIBLE", res_e$flags)
+  expect_length(rec, 1L)
+  expect_identical(rec[[1]]$index, which(hi))
+  expect_identical(rec[[1]]$target, "etrf")
+  expect_identical(rec[[1]]$severity, "warning")
+  expect_identical(rec[[1]]$stage, "ET")
+  # values reported unchanged
+  expect_gt(max(e, na.rm = TRUE), 1.1)
+  expect_identical(res_e$provenance$counts[["etrf_above_max"]], sum(hi))
+  expect_true("EF_ET_ETRF_IMPLAUSIBLE" %in%
+                res_e$provenance$flags_evaluated_by_stage$metric)
+  reg <- ef_flag_registry()
+  b <- reg$bit[reg$code == "EF_ET_ETRF_IMPLAUSIBLE"]
+  expect_identical(b, 6L)
+  expect_identical(reg$stage[reg$code == "EF_ET_ETRF_IMPLAUSIBLE"], "ET")
+  w <- as.integer(val(res_e$qa$metric$flags_et))
+  expect_identical(which(!is.na(w) & bitwAnd(w, bitwShiftL(1L, b)) != 0L),
+                   which(hi))
+  expect_true("EF_ET_ETRF_IMPLAUSIBLE" %in% res_e$qa$flag_bits$et$code)
+})
+
+test_that("workflow_etrf_max() flags ETrF above the threshold and keeps NA", {
+  x <- matrix(c(0.2, 1.05, 1.1, 1.2, NA, 3), 2, 3)
+  f <- workflow_etrf_max(x, 1.1)
+  expect_identical(f$above,
+                   matrix(c(FALSE, FALSE, FALSE, TRUE, FALSE, TRUE), 2, 3))
+  rec <- f$flags[[1]]
+  expect_identical(rec$code, "EF_ET_ETRF_IMPLAUSIBLE")
+  expect_identical(rec$index, c(4L, 6L))
+  expect_identical(attr(f$flags, "evaluated"), "EF_ET_ETRF_IMPLAUSIBLE")
+  # negative case: nothing above -> evaluated, no record
+  none <- workflow_etrf_max(c(0.5, 1.1, NA), 1.1)
+  expect_length(none$flags, 0L)
+  expect_identical(attr(none$flags, "evaluated"), "EF_ET_ETRF_IMPLAUSIBLE")
+  expect_error(workflow_etrf_max(x, 0), class = "earthflux_input_error")
+  expect_error(workflow_etrf_max(x, c(1, 2)), class = "earthflux_input_error")
+})
+
+test_that("an anchor resting on a single pixel warns (M5-29)", {
+  ewf_mock_no_network()
+  out <- ewf_collect(earthflux(aoi, ewf_date(), weather = sta1,
+                               preset = "idaho2002_elev", surface = st,
+                               terrain = ter))
+  expect_setequal(out$classes, c("earthflux_unverified_preset_warning",
+                                 "earthflux_anchor_single_pixel_warning"))
+  w <- out$warnings[[which(out$classes ==
+                             "earthflux_anchor_single_pixel_warning")]]
+  cp <- out$value$anchors$calibration_points
+  n <- stats::setNames(as.integer(cp$n_pixels), cp$type)[c("cold", "hot")]
+  expect_identical(n[["cold"]], 1L)
+  expect_gt(n[["hot"]], 1L)
+  expect_identical(w$types, "cold")
+  expect_identical(w$n_pixels, n)
+  expect_match(conditionMessage(w),
+               "cold anchor of the scene rests on a single pixel")
+  cnt <- out$value$provenance$counts
+  frac <- c(cold = cnt[["colder_than_cold_anchor"]],
+            hot = cnt[["hotter_than_hot_anchor"]]) / cnt[["ts_datum_valid"]]
+  expect_equal(w$fraction_beyond, frac)
+  expect_match(conditionMessage(w),
+               sprintf("%.1f %% of the cells are colder than the cold anchor",
+                       100 * frac[["cold"]]), fixed = TRUE)
+  ap <- out$value$provenance$scene$anchor_pixels
+  expect_identical(ap$n_pixels, n)
+  expect_identical(ap$single_pixel, "cold")
+  expect_true(ap$warned)
+  expect_equal(ap$fraction_beyond, frac)
+  # the warning makes visible the object flag of the anchors
+  expect_true("EF_ANCHOR_SINGLE_PIXEL" %in%
+                vapply(out$value$flags, `[[`, "", "code"))
+  # nothing changed: same anchors and layers as the reference run
+  expect_identical(cp, res_e$anchors$calibration_points)
+  # negative case and both classes
+  a <- res_e$anchors
+  a$calibration_points$n_pixels <- c(3L, 2L)
+  expect_no_warning(ok <- workflow_anchor_pixels(a, NULL))
+  expect_false(ok$warned)
+  expect_identical(ok$single_pixel, character(0))
+  a$calibration_points$n_pixels <- c(1L, 1L)
+  expect_warning(both <- workflow_anchor_pixels(a, NULL),
+                 class = "earthflux_anchor_single_pixel_warning")
+  expect_setequal(both$single_pixel, c("cold", "hot"))
+  expect_warning(workflow_anchor_pixels(a, c(cold = 0.2, hot = 0.01)),
+                 "1.0 % of the cells are hotter than the hot anchor",
+                 fixed = TRUE)
+})
+
+test_that("the cells beyond the anchors are counted and summarized", {
+  cnt <- res_e$provenance$counts
+  ts <- val(res_e$layers$ts_datum)
+  an <- res_e$h_calibration$anchors
+  ts_cold <- an$ts_datum[an$type == "cold"]
+  ts_hot <- an$ts_datum[an$type == "hot"]
+  expect_identical(cnt[["ts_datum_valid"]], sum(!is.na(ts)))
+  expect_identical(cnt[["colder_than_cold_anchor"]],
+                   sum(!is.na(ts) & ts < ts_cold))
+  expect_identical(cnt[["hotter_than_hot_anchor"]],
+                   sum(!is.na(ts) & ts > ts_hot))
+  expect_gt(cnt[["colder_than_cold_anchor"]], 0L)
+  s <- summary(res_e)
+  a <- s$anchors
+  expect_s3_class(a, "data.frame")
+  expect_named(a, c("item", "n", "of", "percent"))
+  e <- val(res_e$layers$etrf)
+  expect_identical(a$n, c(1L, as.integer(res_e$anchors$calibration_points$
+                                           n_pixels[res_e$anchors$
+                                                      calibration_points$
+                                                      type == "hot"]),
+                          cnt[["colder_than_cold_anchor"]],
+                          cnt[["hotter_than_hot_anchor"]],
+                          sum(!is.na(e) & e > 1.1)))
+  expect_identical(a$of[3:5], c(sum(!is.na(ts)), sum(!is.na(ts)),
+                                sum(!is.na(e))))
+  expect_equal(a$percent[3L], 100 * cnt[["colder_than_cold_anchor"]] /
+                 sum(!is.na(ts)))
+  expect_identical(a$item[5L], "cells with ETrF above 1.1")
+  expect_output(print(s), "pixels of the cold anchor: 1 \\(single pixel\\)")
+  expect_output(print(s), sprintf("cells colder than the cold anchor: %d of %d",
+                                  cnt[["colder_than_cold_anchor"]],
+                                  sum(!is.na(ts))))
+  # a result of an earlier version (no counts): no section
+  old <- res_e
+  old$provenance$scene$anchor_pixels <- NULL
+  expect_null(summary(old)$anchors)
+  expect_false(any(grepl("Anchors and cells",
+                         utils::capture.output(print(summary(old))))))
+})
+
 test_that("the terrain rule excludes cells beyond the calibration range (EF_H_TERRAIN_RULE_APPLIED)", {
   ter_m <- ewf_terrain_mountain(st$lst)
   calls <- ewf_mock(st, ter_m)
@@ -912,10 +1075,10 @@ test_that("the provenance records every option of the preset", {
   pr <- res_e$provenance
   p <- ef_preset("idaho2002_elev")
   expect_identical(pr$preset$name, "idaho2002_elev")
-  expect_identical(pr$preset$version, "5")
+  expect_identical(pr$preset$version, "6")
   expect_identical(pr$preset$status, "CANDIDATA")
   expect_identical(pr$preset$unverified, p$unverified)
-  expect_identical(names(pr$preset$changes), as.character(1:5))
+  expect_identical(names(pr$preset$changes), as.character(1:6))
   # effective convergence settings of the calibration of H (M2-11)
   expect_identical(pr$options$sensible_heat$control[c("tol", "maxit",
                                                       "pixel_tol",
@@ -1011,20 +1174,6 @@ ewf_with_view_angle <- function(st, angle, threshold = 40) {
   st
 }
 
-# Run earthflux() and collect its warnings (the preset warning and others).
-ewf_collect <- function(expr) {
-  w <- list()
-  value <- withCallingHandlers(
-    tryCatch(expr, error = function(e) e),
-    warning = function(cnd) {
-      w[[length(w) + 1L]] <<- cnd
-      invokeRestart("muffleWarning")
-    }
-  )
-  list(value = value,
-       classes = vapply(w, function(x) class(x)[1L], ""), warnings = w)
-}
-
 test_that("the view angle of the scene is recorded and cells above it hold no anchor", {
   ewf_mock_no_network()
   # angle 10 degrees except 50 degrees on the cells that held the anchors
@@ -1036,7 +1185,9 @@ test_that("the view angle of the scene is recorded and cells above it hold no an
   out <- ewf_collect(earthflux(aoi, ewf_date(), weather = sta1,
                                preset = "idaho2002_elev", surface = st_va,
                                terrain = ter))
-  expect_identical(out$classes, "earthflux_unverified_preset_warning")
+  expect_identical(setdiff(out$classes,
+                           "earthflux_anchor_single_pixel_warning"),
+                   "earthflux_unverified_preset_warning")
   res <- out$value
   expect_s3_class(res, "earthflux_result")
   expect_false(any(res$anchors$pixels$cell %in% px$cell))
@@ -1084,8 +1235,10 @@ test_that("a scene observed far from nadir warns and, without anchors, stops", {
                                preset = "idaho2002_elev",
                                surface = ewf_with_view_angle(st, angle),
                                terrain = ter))
-  expect_setequal(out$classes, c("earthflux_unverified_preset_warning",
-                                 "earthflux_view_angle_warning"))
+  expect_setequal(setdiff(out$classes,
+                          "earthflux_anchor_single_pixel_warning"),
+                  c("earthflux_unverified_preset_warning",
+                    "earthflux_view_angle_warning"))
   w <- out$warnings[[which(out$classes == "earthflux_view_angle_warning")]]
   expect_identical(w$median_abs_view_angle, 62)
   expect_identical(w$view_angle_max, 40)
