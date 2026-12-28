@@ -6,7 +6,9 @@ y **M5-08 … M5-25** (presets versión 2 desde M5-23 y M5-24), **M2-11**
 (versión 3: convergencia de H por fase), **M5-25** (versión 4: regla de
 terreno; límite propio de `idaho2002_flat` y referencia = rango de
 elevación de las anclas desde el 2026-11-11), **M5-26** y **M5-27**
-(versión 5: flag de ángulo de visión y elección Terra/Aqua, 2026-11-11) ·
+(versión 5: flag de ángulo de visión y elección Terra/Aqua, 2026-11-11),
+**M5-29** y **M5-30** (versión 6: diagnósticos de anclas y de ETrF, sin
+cambio de resultados, 2026-12-28) ·
 Documento
 dueño de la arquitectura:
 `ARCHITECTURE.md` §6.7.
@@ -91,7 +93,7 @@ V#7; M5-11) las anclas se seleccionan **antes** de Rn (P0-3;
 
 ## 3. Presets
 
-Dos presets (M5-09), **`CANDIDATA`**, versión interna **`"5"`** (registrada
+Dos presets (M5-09), **`CANDIDATA`**, versión interna **`"6"`** (registrada
 en la procedencia; un cambio de cualquier valor es una versión nueva).
 Versiones (elemento `changes` del preset y `provenance$preset$changes`):
 
@@ -102,6 +104,7 @@ Versiones (elemento `changes` del preset y `provenance$preset$changes`):
 | `"3"` | 2026-11-10 | Convergencia de la calibración de H con una tolerancia por fase (M2-11): `tol` = 10⁻⁶ y `maxit` = 100 en las anclas, `pixel_tol` = 10⁻⁵ y `pixel_maxit` = 100 por píxel (antes 0,01 y 20 en ambas fases), escritos en el preset para que un cambio de los defectos de `ef_h_control()` no lo cambie en silencio. H cambia hasta ~1,3 W m⁻² (en Cauquenes, −0,43 W m⁻² de media) |
 | `"4"` | 2026-11-10 (límite de `flat` y referencia = rango de las anclas: 2026-11-11) | Regla de terreno (M5-25, §4.1): celdas a más de 500 m (`idaho2002_elev`) o 250 m (`idaho2002_flat`, sin corrección por gradiente) por debajo o por encima del rango de elevación de la calibración (anclas preliminares y, en C1, la estación) sin ancla y `NA` en todas las capas, con `EF_H_TERRAIN_RULE_APPLIED`; los límites difieren por preset. Maule: 40 % (`elev`, todas sobre 803 m) y 46 % (`flat`) de las celdas calculadas excluidas; Cauquenes: ninguna (`elev`) y 0,3 % (`flat`, 18 celdas sobre 669 m). Con la referencia anterior (datum, hasta el 2026-11-11): Maule 41 % y 47 %, Cauquenes `flat` 44 % (casi todas bajo 169 m) |
 | `"5"` | 2026-11-11 | Ángulo de visión de la LST (M5-26, M5-27; `modis-products.md` §5.1 e): producto LST elegido por escena entre Terra (MOD11A1) y Aqua (MYD11A1), el de menor mediana de \|ángulo de visión\| sobre el AOI entre los que tienen ≥ 80 % de LST válida (`lst_product = "auto_view_angle"`, antes siempre Terra); celdas con \|ángulo\| > 40° marcadas `EF_SURF_VIEW_ANGLE_HIGH` y sin ancla (`anchors$qa_exclude_codes`); aviso si la mediana de la escena supera 40°. NDVI: MOD13A2 (Terra) también con Aqua (MYD13A2 no implementado). Cauquenes 2019-02-15: Terra 62° (96,7 %), Aqua 42° (93,3 %) → Aqua; 2019-02-14: Terra 15° (98,1 %), Aqua 47° (98,5 %) → Terra |
+| `"6"` | 2026-12-28 | Diagnósticos, **sin cambio de resultados** (M5-29, M5-30; §4.2): opción `et$etrf_max` = 1,1 y flag `EF_ET_ETRF_IMPLAUSIBLE` (bit 6 de `ET`, valores conservados) en las celdas con ETrF > 1,1; aviso `earthflux_anchor_single_pixel_warning` cuando un ancla agrega un solo píxel; conteos de las celdas más allá de las anclas en la procedencia y en `summary()` |
  El
 estado va en la documentación y en la procedencia, **no en el nombre**
 (M5-08, que reescribe D-AP-01). Ninguno usa la pendiente: se fuerza a 0
@@ -152,6 +155,7 @@ estado va en la documentación y en la procedencia, **no en el nombre**
 | H | `ef_h_control()` | 200, 0,1, 2, ψ_m estable a 2 m (defectos); `tol` 10⁻⁶, `maxit` 100, `pixel_tol` 10⁻⁵, `pixel_maxit` 100, ω 0 (escritos en el preset; versión 3, M2-11; antes tol 0,01 y maxit 20 en ambas fases) | V-I / D(p) |
 | | `datum_elevation` | estación (C1) o punto de calibración frío (C2) | no afecta a H (`sensible-heat.md` §9.1); M5-20 |
 | ET | `ef_et_daily` | `"etrf"`, `reference = "alfalfa"` | V-I (V#46) |
+| | `etrf_max` | **1,1**: ETrF > 1,1 → `EF_ET_ETRF_IMPLAUSIBLE` (marca, valores conservados; §4.2) | rango esperado del manual, p. 35 ("perhaps up to 1.1"); **C** como umbral de control (M5-30) |
 | Regla de terreno | `terrain_rule` | `method = "anchor_elevation_range"`, `max_elevation_difference` = 500 m (`elev`) / 250 m (`flat`), referencia = rango de elevación de la calibración (anclas preliminares y, en C1, la estación), `flag = "EF_H_TERRAIN_RULE_APPLIED"` | **C** (límite sin fuente); M5-25, §4.1 |
 
 ### 3.3 Elementos no verificados (`ef_preset(name)$unverified`)
@@ -166,7 +170,8 @@ exclusión de celdas marinas), `station_roughness` (h = 0,12 m, SH-04),
 Terra/Aqua, M5-26, M5-27),
 `zom_floor` (mínimo de 0,005 m, SH-02, M5-24), `wind_time` (M5-14),
 `flat_projection` (RC-09), `terrain_rule` (límite de 500 m en `elev` y
-250 m en `flat`, M5-25).
+250 m en `flat`, M5-25), `etrf_max` (umbral de 1,1 de
+`EF_ET_ETRF_IMPLAUSIBLE`, M5-30).
 
 No bloquean (formas V-I/V): Rn, τ, ε_a, RL↓/RL↑, G, z_om por LAI, u*, rah,
 ψ, L, dT, condiciones de borde, LE, ET_inst, ETrF, ETa₂₄, λ, Ecs. 12-7 y
@@ -271,6 +276,41 @@ Las celdas excluidas quedan **sin ETa**: una aplicación
 aparte (sub-imagen con su propio clima) o el modelo de montaña siguen
 pendientes.
 
+### 4.2 Diagnósticos de anclas y de ETrF (ambos presets; versión 6; M5-29, M5-30)
+
+Ninguno cambia un valor: dan visibilidad a una limitación conocida de la
+calibración (`verification/etrf-above-cold-anchor.md`; pregunta A-M5-1).
+
+1. **Ancla de un píxel (M5-29).** Si el punto de calibración frío o
+   caliente agrega un solo píxel (flag de objeto `EF_ANCHOR_SINGLE_PIXEL`,
+   `info`), `earthflux()` emite `earthflux_anchor_single_pixel_warning`
+   (campos `types`, `n_pixels`, `fraction_beyond`) con la fracción de las
+   celdas calculadas con Ts_datum más frías que el ancla fría o más
+   calientes que la caliente. Sin umbral: avisa todo ancla de un píxel
+   (no hay fuente para una fracción mínima). Procedencia:
+   `scene$anchor_pixels` (`n_pixels`, `single_pixel`, `fraction_beyond`,
+   `warned`).
+2. **Celdas más allá de las anclas.** `counts` suma `ts_datum_valid`,
+   `colder_than_cold_anchor` y `hotter_than_hot_anchor` (las celdas de
+   `EF_H_DT_EXTRAPOLATED_COLD` y `EF_H_DT_EXTRAPOLATED_HOT`: dT extrapolada
+   fuera del intervalo calibrado) y `etrf_above_max`. `summary()` las
+   muestra en la sección *Anchors and cells beyond them*, con los píxeles
+   de cada ancla y los porcentajes.
+3. **ETrF sobre el umbral (M5-30).** Las celdas con ETrF > `et$etrf_max`
+   (1,1) se marcan con `EF_ET_ETRF_IMPLAUSIBLE` (`warning`, `cell`, bit 6
+   de `ET`, registro `target = "etrf"`, palabra `flags_et`); valores
+   conservados, nunca recortados (principio 6). 1,1 es el extremo superior
+   del rango esperado del manual: "A pixel in a well established field of
+   alfalfa or corn can occasionally have an ET slightly greater than ETr
+   and therefore ETrF > 1, perhaps up to 1.1" (Waters et al., 2002,
+   p. 35); es un rango esperado usado como marca, `CANDIDATA` como umbral
+   de control.
+
+Cauquenes, 2019-02-14 (versión 5, mismos resultados en la 6): ancla fría
+de un píxel, el 16,5 % de las celdas más frías que ella (607 de 3670) y
+el 14,1 % (`elev`) / 14,6 % (`flat`) con ETrF > 1,1; Maule `elev` 1,4 %
+(anclas de 26–33 píxeles).
+
 ## 5. Objeto `earthflux_result`
 
 `new_ef_object(..., "earthflux_result")` (lista con clase, `flags` y
@@ -287,11 +327,12 @@ pendientes.
 | `qa` | Palabras de flags por etapa, **sin combinar bit a bit**: `surface` (las del estado), `forcing` (GWR: una capa por variable a la hora de paso de cada celda, OR de los dos puntos medios), `metric` (`flags_rad`, `flags_g`, `flags_h`, `flags_et`) y `flag_bits` por etapa. `NA` = no evaluado (fuera del AOI; en las celdas excluidas por la regla de terreno solo `flags_h` está definida, con el bit de `EF_H_TERRAIN_RULE_APPLIED`) |
 | `flags` | Registros de objeto/registro del forzamiento (`EF_WS_GRIDDED_FORCING` subido desde `provenance$forcing`, hueco 9; `EF_GWR_*` con `target` = tabla de estaciones de la superficie), de las anclas y de la calibración, y los registros de celda de la cadena METRIC sobre las celdas de `terra` (`target` = capa, índices dentro del AOI). Los flags de registro del QC y de la ETr de estaciones quedan en `weather` |
 | `date`, `preset` | Fecha y el `earthflux_preset` usado |
-| `provenance` | `preset` (nombre, versión, estado, fuente, decisiones, elementos no verificados); `options` (**cada opción** del preset); `scene` (AOI, teselas, `lst_product` usado y `lst_choice` (estadísticas de ambos candidatos, regla aplicada; M5-27), `view_angle` (mediana, rango, umbral, celdas marcadas, aviso; M5-26), grilla, rango y número de horas de paso, fuente meteorológica, humedad, `utc_offset`, día de ETr₂₄, puntos medios, método y estación representativa, estaciones usadas y excluidas, elevación de τ y del datum, `terrain_rule` (referencia, su fuente y el límite), T_cold y z_frío de RL↓, λ, área de búsqueda, entradas del usuario); `counts` (celdas de la grilla y del AOI; dentro del AOI: críticas SURF, `view_angle_high`, MDE sin dato o bajo la fracción válida mínima, fuera de dominio GWR, z_om elevada al mínimo, excluidas por la regla de terreno, ETa válidas); `sources` (MODIS: granulos, DOI, caché; MDE: teselas, DOI, licencia; meteorología: petición Open-Meteo **sin clave**, `apikey_used`, licencia y atribución, o la procedencia de la tabla de estaciones); `attribution`; `flags_evaluated` y `flags_evaluated_by_stage`; `versions`; `execution` (plan `future`, inicio, duración) |
+| `provenance` | `preset` (nombre, versión, estado, fuente, decisiones, elementos no verificados); `options` (**cada opción** del preset); `scene` (AOI, teselas, `lst_product` usado y `lst_choice` (estadísticas de ambos candidatos, regla aplicada; M5-27), `view_angle` (mediana, rango, umbral, celdas marcadas, aviso; M5-26), `anchor_pixels` (píxeles de cada ancla, anclas de un píxel, fracción de celdas más allá, aviso; M5-29), grilla, rango y número de horas de paso, fuente meteorológica, humedad, `utc_offset`, día de ETr₂₄, puntos medios, método y estación representativa, estaciones usadas y excluidas, elevación de τ y del datum, `terrain_rule` (referencia, su fuente y el límite), T_cold y z_frío de RL↓, λ, área de búsqueda, entradas del usuario); `counts` (celdas de la grilla y del AOI; dentro del AOI: críticas SURF, `view_angle_high`, MDE sin dato o bajo la fracción válida mínima, fuera de dominio GWR, z_om elevada al mínimo, excluidas por la regla de terreno, ETa válidas; celdas con Ts_datum, más frías que el ancla fría, más calientes que la caliente y con ETrF sobre `etrf_max`, §4.2); `sources` (MODIS: granulos, DOI, caché; MDE: teselas, DOI, licencia; meteorología: petición Open-Meteo **sin clave**, `apikey_used`, licencia y atribución, o la procedencia de la tabla de estaciones); `attribution`; `flags_evaluated` y `flags_evaluated_by_stage`; `versions`; `execution` (plan `future`, inicio, duración) |
 
 Métodos: `print()` (preset, grilla, meteorología, anclas, a y b, rangos
 de ETa₂₄ y ETrF, flags), `summary()` (tabla de capas con unidad, n
-válidas y cuantiles; tabla de flags) y `plot()` (`terra::plot()` de una o
+válidas y cuantiles; píxeles de cada ancla y celdas más allá de las
+anclas, §4.2; tabla de flags) y `plot()` (`terra::plot()` de una o
 más capas con las anclas marcadas). Ningún secreto en la procedencia: el
 token de Earthdata nunca llega a ella y la clave de Open-Meteo solo como
 `apikey_used`.
@@ -359,7 +400,13 @@ visión (versión 5: capa sintética de ángulo sobre la escena, anclas que se
 apartan de las celdas marcadas, aviso con la mediana sobre 40° y error de
 anclas sin celdas utilizables; procedencia y conteo `view_angle_high`;
 escena declarada como Aqua con la hora de paso 4,2 h más tarde: puntos
-medios que la rodean y ruta experta). La elección Terra/Aqua se prueba en
+medios que la rodean y ruta experta); diagnósticos de la versión 6
+(`EF_ET_ETRF_IMPLAUSIBLE` con registro, bit 6 de `flags_et`, valores
+conservados y `workflow_etrf_max()` con casos positivo y negativo; aviso
+de ancla de un píxel con sus campos, la fracción del mensaje y la
+procedencia, caso negativo y ambas clases; conteos de celdas más allá de
+las anclas contra Ts_datum de los puntos de calibración y la sección de
+`summary()`). La elección Terra/Aqua se prueba en
 `test-modis-download.R` (`modis_choose_lst()`, `modis_lst_view_stats()`
 con GeoTIFF sintéticos y `modis_fetch()` con la red simulada).
 
@@ -463,4 +510,7 @@ con GeoTIFF sintéticos y `modis_fetch()` con la red simulada).
    albedo a [0,10; 0,26] (8,4 % `elev`, 5,0 % `flat`, pero el ancla pasa a
    ser bosque y la ETa₂₄ del interior baja 13 %), recortar en 1,05 (quita
    el 4,3 % de la ETa), calibración aparte de la costa (sin candidatos con
-   los criterios actuales).
+   los criterios actuales). *Seguimiento (2026-12-28, versión 6):* sin
+   cambio de cálculo, el autor adoptó dos diagnósticos (§4.2): aviso de
+   escena con un ancla de un píxel (M5-29) y `EF_ET_ETRF_IMPLAUSIBLE` sobre
+   ETrF > 1,1 (M5-30); qué hacer con esas celdas sigue abierto (A-M5-1).

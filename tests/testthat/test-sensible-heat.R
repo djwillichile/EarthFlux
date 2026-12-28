@@ -565,8 +565,12 @@ test_that("the EF_H_ registry rows follow dev/specs/flags.md section 4.2", {
                      "EF_H_WIND_FLOOR_APPLIED") %in% reg$code))
   expect_false(any(c("EF_H_ZOM_FLOOR_APPLIED", "EF_H_TERRAIN_RULE_APPLIED")
                    %in% rows$code))
+  # (ef_flags_workflow() also registers EF_ET_ETRF_IMPLAUSIBLE, M5-30)
+  wf <- ef_flags_workflow()
+  wf <- wf[wf$stage == "H", c("code", "stage", "severity", "scope", "bit")]
+  rownames(wf) <- NULL
   expect_identical(
-    ef_flags_workflow()[, c("code", "stage", "severity", "scope", "bit")],
+    wf,
     data.frame(code = c("EF_H_ZOM_FLOOR_APPLIED", "EF_H_TERRAIN_RULE_APPLIED"),
                stage = c("H", "H"), severity = c("info", "info"),
                scope = c("cell", "cell"), bit = c(1L, 11L))

@@ -381,6 +381,15 @@ Lectura de las opciones:
    de `EF_H_DT_EXTRAPOLATED_COLD` de `res$flags`, 607 de 3670). No se
    tocó el paquete en esta rama.
 
+**Seguimiento (2026-12-28, presets versión 6, sin cambio de resultados).**
+El autor adoptó (i) sin umbral de fracción (M5-29: avisa todo ancla de un
+píxel, con la fracción de celdas más allá en el mensaje), (iii) con 1,1
+como marca y nunca como recorte (M5-30: `EF_ET_ETRF_IMPLAUSIBLE`, bit 6 de
+`ET`, opción `et$etrf_max`) y la mejora del punto 4 (conteos
+`colder_than_cold_anchor`, `hotter_than_hot_anchor`, `etrf_above_max` y
+sección de `summary()`). (ii) y (iv) siguen abiertas
+(`DECISIONS.md` A-M5-1; `specs/presets.md` §4.2).
+
 ## 9. Limitaciones
 
 - Un solo día (2019-02-14, verano seco) y dos áreas; sin datos de

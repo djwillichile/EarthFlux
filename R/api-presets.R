@@ -217,6 +217,12 @@ workflow_preset_idaho2002 <- function(terrain) {
       "threshold and coverage from the footprint geometry of MODIS ",
       "without a primary source: CANDIDATA (M5-26, M5-27)"
     ),
+    etrf_max = paste0(
+      "flag of the cells with ETrF above 1.1 (EF_ET_ETRF_IMPLAUSIBLE, ",
+      "values unchanged): upper end of the expected range of ETrF of the ",
+      "SEBAL Idaho manual (\"perhaps up to 1.1\", p. 35), an expected ",
+      "range used as a mark: CANDIDATA as a control threshold (M5-30)"
+    ),
     terrain_rule = paste0(
       "exclusion of the cells more than ", terrain_limit, " m above or ",
       "below the elevation range of the calibration (anchors of a ",
@@ -231,7 +237,7 @@ workflow_preset_idaho2002 <- function(terrain) {
   structure(
     list(
       name = name,
-      version = "5",
+      version = "6",
       status = "CANDIDATA",
       description = if (elev) {
         paste0(
@@ -257,12 +263,12 @@ workflow_preset_idaho2002 <- function(terrain) {
       },
       source = paste0(
         "Waters et al. (2002), SEBAL Idaho manual (pp. 10-38; appendices 7, ",
-        "8 and 12); dev/specs/presets.md; dev/DECISIONS.md M5-08 to M5-27 ",
+        "8 and 12); dev/specs/presets.md; dev/DECISIONS.md M5-08 to M5-30 ",
         "and M2-11"
       ),
       decisions = c("M5-04", "M5-08", "M5-09", "M5-11", "M5-12", "M5-14",
                     "M5-15", "M5-16", "M5-17", "M5-23", "M5-24", "M2-11",
-                    "M5-25", "M5-26", "M5-27"),
+                    "M5-25", "M5-26", "M5-27", "M5-29", "M5-30"),
       changes = c(
         "1" = "first version (2026-11-06; M5-08 to M5-22)",
         "2" = paste0(
@@ -300,6 +306,13 @@ workflow_preset_idaho2002 <- function(terrain) {
           "anchor, and earthflux() warns when the scene median is above ",
           "40 degrees (M5-26). Cauquenes, 2019-02-15: Terra at 62 degrees ",
           "(96.7 % valid), Aqua at 42 degrees (93.3 %): Aqua is chosen"
+        ),
+        "6" = paste0(
+          "diagnostics of the anchors and of ETrF (2026-12-28; results ",
+          "unchanged): cells with ETrF above et$etrf_max = 1.1 are flagged ",
+          "with EF_ET_ETRF_IMPLAUSIBLE (M5-30); earthflux() warns when an ",
+          "anchor rests on a single pixel (M5-29) and counts the cells ",
+          "beyond the anchors"
         )
       ),
       modis = list(
@@ -426,7 +439,7 @@ workflow_preset_idaho2002 <- function(terrain) {
           "calibration point"
         )
       ),
-      et = list(method = "etrf", reference = "alfalfa"),
+      et = list(method = "etrf", reference = "alfalfa", etrf_max = 1.1),
       terrain_rule = workflow_terrain_rule_options(terrain_limit),
       unverified = unverified
     ),

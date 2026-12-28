@@ -98,7 +98,9 @@
 #'     derived for the scene (the LST product used and, with the automatic
 #'     choice, the statistics of both candidates (`lst_choice`), the view
 #'     angle of the LST (`view_angle`: median, threshold, flagged cells,
-#'     warning), overpass times, day and UTC offset of the
+#'     warning), the number of pixels of each anchor class
+#'     (`anchor_pixels`: `n_pixels`, `single_pixel`, `warned`), overpass
+#'     times, day and UTC offset of the
 #'     daily reference ET, regionalization method, datum elevation, the
 #'     terrain rule: its method, reference elevations (anchors of the
 #'     preliminary selection and the station), limit, kept range and the
@@ -106,7 +108,12 @@
 #'     cells (among them `view_angle_high`, the cells of the AOI flagged
 #'     `EF_SURF_VIEW_ANGLE_HIGH`, `terrain_rule_excluded`, split into
 #'     `terrain_rule_excluded_below` and `terrain_rule_excluded_above` the
-#'     range, and the cells raised to the minimum z_om), the MODIS granules, the NASADEM tiles, the Open-Meteo request
+#'     range, and the cells raised to the minimum z_om) and of the cells
+#'     beyond the anchors (`ts_datum_valid`, `colder_than_cold_anchor` and
+#'     `hotter_than_hot_anchor`, the cells flagged
+#'     `EF_H_DT_EXTRAPOLATED_COLD` and `EF_H_DT_EXTRAPOLATED_HOT`, and
+#'     `etrf_above_max`, flagged `EF_ET_ETRF_IMPLAUSIBLE`), the MODIS
+#'     granules, the NASADEM tiles, the Open-Meteo request
 #'     (without key) or the station table, attributions, the codes
 #'     evaluated, versions, the `future` plan and timings.
 #'
@@ -141,9 +148,13 @@
 #' not computed, are `NA` in every layer and are flagged
 #' with `EF_H_TERRAIN_RULE_APPLIED`); (10) shortwave and longwave
 #' radiation, net radiation, soil heat flux; (11) boundary conditions at the
-#' anchors and calibration of dT; (12) LE, instantaneous ET, ETrF and daily
-#' ETa. Values are never filled or truncated: excluded or undefined cells
-#' are `NA` and flagged or counted.
+#' anchors and calibration of dT; a warning of class
+#' `earthflux_anchor_single_pixel_warning` is emitted when the cold or the
+#' hot anchor rests on a single pixel (decision M5-29); (12) LE,
+#' instantaneous ET, ETrF and daily ETa; the cells with ETrF above the
+#' threshold of the preset (1.1, `CANDIDATA`) are flagged
+#' `EF_ET_ETRF_IMPLAUSIBLE` (decision M5-30). Values are never filled or
+#' truncated: excluded or undefined cells are `NA` and flagged or counted.
 #'
 #' Errors: missing or unknown `preset` (`earthflux_missing_input`,
 #' `earthflux_unknown_method`), invalid inputs (`earthflux_input_error`),
@@ -344,13 +355,26 @@ earthflux <- function(aoi, date, weather, preset,
                   paste0(fc$method, " (C2)"))
   mt <- workflow_metric(x, p, grid, scene)
   scene$datum_elevation <- mt$datum_elevation
+  # anchors resting on a single pixel (M5-29): warning with the fraction of
+  # the computed cells beyond each anchor, nothing changed
+  ts <- workflow_cells(mt$layers$ts_datum, terra::ncell(grid))
+  ts[!in_aoi | mt$terrain_rule$excluded] <- NA_real_
+  an <- mt$objects$h_calibration$anchors
+  ts <- ts[!is.na(ts)]
+  beyond <- if (length(ts) > 0L) {
+    c(cold = mean(ts < an$ts_datum[an$type == "cold"]),
+      hot = mean(ts > an$ts_datum[an$type == "hot"]))
+  } else {
+    NULL
+  }
+  pixels <- workflow_anchor_pixels(mt$objects$anchors, beyond, call)
 
   workflow_result(
     mt = mt, st = st, fetch = fetch, ter = ter, wx_src = wx_src, wx = wx,
     fc = fc, p = p, grid = grid, in_aoi = in_aoi, ex = ex, scene = scene,
     tiles = tiles, aoi_ll = aoi_ll, centroid = centroid, date = date,
     overpass = overpass, started = started, user_surface = !is.null(surface),
-    user_terrain = !is.null(terrain), view = view
+    user_terrain = !is.null(terrain), view = view, pixels = pixels
   )
 }
 
@@ -361,7 +385,7 @@ earthflux <- function(aoi, date, weather, preset,
 workflow_result <- function(mt, st, fetch, ter, wx_src, wx, fc, p, grid,
                             in_aoi, ex, scene, tiles, aoi_ll, centroid, date,
                             overpass, started, user_surface, user_terrain,
-                            view) {
+                            view, pixels) {
   n <- terra::ncell(grid)
   template <- terra::rast(grid, nlyrs = 1L)
   as_layer <- function(v, name) {
@@ -404,7 +428,7 @@ workflow_result <- function(mt, st, fetch, ter, wx_src, wx, fc, p, grid,
     flags_rad = workflow_flag_word(r$rs_in, computed),
     flags_g = workflow_flag_word(r$g, computed),
     flags_h = workflow_flag_word(c(r$zom, r$h), computed),
-    flags_et = workflow_flag_word(r$eta_24, computed)
+    flags_et = workflow_flag_word(c(r$eta_24, r$etrf), computed)
   )
   rule_word <- workflow_flag_word(r$terrain, excluded)
   words$flags_h[excluded] <- rule_word[excluded]
@@ -443,6 +467,14 @@ workflow_result <- function(mt, st, fetch, ter, wx_src, wx, fc, p, grid,
   )
   flags <- c(unname(forcing_flags), gwr_flags, unname(anchors$flags),
              unname(obj_flags), cell_flags)
+  # cells beyond the anchors: datum surface temperature below that of the
+  # cold anchor or above that of the hot anchor (dT extrapolated; the cold
+  # side takes ETrF above 1.05; dev/verification/etrf-above-cold-anchor.md)
+  n_flag <- function(code) {
+    hit <- Filter(function(f) identical(f$code, code), cell_flags)
+    sum(vapply(hit, function(f) as.integer(f$n_flagged), integer(1)))
+  }
+  ts_valid <- sum(computed & !is.na(workflow_cells(mt$layers$ts_datum, n)))
   evaluated_by_stage <- list(
     surface = st$provenance$flags_evaluated,
     weather = unique(c(wx_src$table$provenance$forcing$flags_evaluated,
@@ -512,6 +544,7 @@ workflow_result <- function(mt, st, fetch, ter, wx_src, wx, fc, p, grid,
       lst_product = view$lst_product,
       lst_choice = if (is.null(fetch)) NULL else fetch$provenance$lst_choice,
       view_angle = view,
+      anchor_pixels = pixels,
       grid = list(nrow = terra::nrow(grid), ncol = terra::ncol(grid),
                   res = terra::res(grid),
                   extent = as.vector(terra::ext(grid)),
@@ -558,6 +591,10 @@ workflow_result <- function(mt, st, fetch, ter, wx_src, wx, fc, p, grid,
       ter$counts,
       fc$counts,
       zom_floor_applied = mt$zom_floor_applied,
+      ts_datum_valid = ts_valid,
+      colder_than_cold_anchor = n_flag("EF_H_DT_EXTRAPOLATED_COLD"),
+      hotter_than_hot_anchor = n_flag("EF_H_DT_EXTRAPOLATED_HOT"),
+      etrf_above_max = n_flag("EF_ET_ETRF_IMPLAUSIBLE"),
       terrain_rule_excluded = sum(excluded),
       terrain_rule_excluded_below = sum(excluded & mt$terrain_rule$below),
       terrain_rule_excluded_above = sum(excluded & !mt$terrain_rule$below),

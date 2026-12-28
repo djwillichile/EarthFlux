@@ -28,8 +28,10 @@
 #     ef_flags_gridded_forcing()  R/forcing-openmeteo.R    (EF_WS_*, gridded forcing)
 #     ef_flags_gwr()              R/gwr-diagnostics.R      (EF_GWR_*)
 #     ef_flags_surface()          R/modis-qa.R             (EF_SURF_*)
-#     ef_flags_workflow()         R/api-run.R              (EF_H_*, raised
-#                                                           by earthflux())
+#     ef_flags_workflow()         R/api-run.R              (EF_H_*,
+#                                                           EF_ET_ETRF_*,
+#                                                           raised by
+#                                                           earthflux())
 #   ef_flag_retired()             here: retired codes, whose bits stay
 #                                 occupied (dev/specs/flags.md section 7,
 #                                 point 6; test R14)

@@ -10,8 +10,9 @@
 #     -> LE -> ET_inst -> ETrF -> ETa_24
 #   keeping each intermediate product and the flags of every stage. Only
 #   ef_*() functions compute; this file passes their outputs on, applies the
-#   minimum z_om of the preset (workflow_zom_floor(), flagged, M5-24) and
-#   its terrain rule (workflow_terrain_rule(), flagged, M5-25), converts
+#   minimum z_om of the preset (workflow_zom_floor(), flagged, M5-24), its
+#   terrain rule (workflow_terrain_rule(), flagged, M5-25) and its ETrF
+#   threshold (workflow_etrf_max(), flagged, M5-30), converts
 #   between the terra cell order and the wide matrices of the core, and
 #   builds the flag words of the result.
 #
@@ -21,6 +22,8 @@
 #   workflow_terrain_reference()          reference elevations of the rule
 #   workflow_terrain_rule()               terrain rule of the preset (M5-25)
 #   workflow_anchor_qa()                  strict QA of the anchor candidates
+#   workflow_anchor_pixels()              anchors resting on one pixel (M5-29)
+#   workflow_etrf_max()                   ETrF above the preset threshold
 #   workflow_metric()                     the chain
 #   workflow_cell_records()               flag records -> terra cells
 #   workflow_flag_word()                  flag records -> flag word
@@ -163,16 +166,31 @@ workflow_flag_word <- function(records, evaluated) {
 #' decision of the author (exception to dev/specs/flags.md 7, point 3, as
 #' `EF_H_ZOM_FLOOR_APPLIED`). Raised by `workflow_terrain_rule()`.
 #'
+#' `EF_ET_ETRF_IMPLAUSIBLE` (decision M5-30, dev/specs/flags.md 4.2): the
+#' ETrF of the cell is above the threshold `et$etrf_max` of the preset
+#' (1.1 in both presets: the upper end of the range of ETrF the SEBAL Idaho
+#' manual expects, "ETrF > 1, perhaps up to 1.1" for a well established
+#' field of alfalfa or corn, Waters et al., 2002, p. 35; an expected range,
+#' used as a mark, `CANDIDATA` as a control threshold); the value is
+#' reported unchanged. Moved from class II to class I by decision of the
+#' author, as `EF_SURF_VIEW_ANGLE_HIGH` (M5-26): the threshold is an
+#' explicit option of the preset and the flag means "ETrF above the
+#' threshold chosen", not a verified plausible range (ET-D5 stays open).
+#' `warning`, cell scope,
+#' bit 6 of the `ET` stage (the next free bit, dev/specs/flags.md 6.4).
+#' Raised by `workflow_etrf_max()`.
+#'
 #' @return A data frame built with `ef_flag_rows()`.
 #' @noRd
 ef_flags_workflow <- function() {
   ef_flag_rows(
-    code = c("EF_H_ZOM_FLOOR_APPLIED", "EF_H_TERRAIN_RULE_APPLIED"),
-    stage = c("H", "H"),
-    severity = c("info", "info"),
-    scope = c("cell", "cell"),
-    bit = c(1L, 11L),
-    error_class = c(NA_character_, NA_character_),
+    code = c("EF_H_ZOM_FLOOR_APPLIED", "EF_H_TERRAIN_RULE_APPLIED",
+             "EF_ET_ETRF_IMPLAUSIBLE"),
+    stage = c("H", "H", "ET"),
+    severity = c("info", "info", "warning"),
+    scope = c("cell", "cell", "cell"),
+    bit = c(1L, 11L, 6L),
+    error_class = c(NA_character_, NA_character_, NA_character_),
     description = c(
       paste0(
         "The momentum roughness length of the method is below the minimum ",
@@ -182,12 +200,100 @@ ef_flags_workflow <- function() {
         "The terrain rule of the preset excluded the cell: its elevation ",
         "lies outside the elevation range of the calibration by more than ",
         "the limit of the preset."
+      ),
+      paste0(
+        "The ETrF of the cell is above the threshold of the preset; ",
+        "the value is reported unchanged."
       )
     ),
     spec = c("dev/specs/flags.md 4.2; dev/specs/sensible-heat.md 5.6",
-             "dev/specs/flags.md 4.2; dev/specs/presets.md 4.1"),
-    since = c("0.1.0.9000", "0.1.0.9000")
+             "dev/specs/flags.md 4.2; dev/specs/presets.md 4.1",
+             "dev/specs/flags.md 4.2; dev/specs/presets.md 4.2"),
+    since = c("0.1.0.9000", "0.1.0.9000", "0.1.0.9000")
   )
+}
+
+#' ETrF above the threshold of a preset
+#'
+#' Flags with `EF_ET_ETRF_IMPLAUSIBLE` the cells whose ETrF is above
+#' `etrf_max` (decision M5-30; dev/specs/presets.md 4.2). In METRIC the
+#' cold anchor sets ETrF = 1.05; cells colder than it (datum surface
+#' temperature below that of the cold anchor) take dT below its value by
+#' extrapolation of the linear dT and an ETrF above 1.05
+#' (`EF_H_DT_EXTRAPOLATED_COLD`; dev/verification/etrf-above-cold-anchor.md).
+#' The presets use 1.1, the upper end of the expected range of the SEBAL
+#' Idaho manual (Waters et al., 2002, p. 35), as a mark (`CANDIDATA` as a
+#' control threshold). Values are never modified; missing values are not
+#' flagged.
+#'
+#' @param etrf Numeric (matrix) of ETrF from `ef_etrf()`.
+#' @param etrf_max Numeric scalar, `> 0` (1.1 in the presets).
+#' @return A list: `above` (logical, same shape) and `flags` (the result of
+#'   `ef_flag_set()`, cell scope, positions of `as.vector(etrf)`).
+#' @noRd
+workflow_etrf_max <- function(etrf, etrf_max) {
+  check_scalar(etrf_max, "etrf_max", lower = 0, lower_inclusive = FALSE)
+  above <- !is.na(etrf) & etrf > etrf_max
+  list(
+    above = above,
+    flags = ef_flag_set(list(EF_ET_ETRF_IMPLAUSIBLE = as.vector(above)),
+                        scope = "cell")
+  )
+}
+
+#' Anchors resting on a single pixel
+#'
+#' Decision M5-29. The calibration point of each anchor class aggregates
+#' the anchor pixels of that class (`aggregate` of the preset); when a
+#' class has one pixel (the object flag `EF_ANCHOR_SINGLE_PIXEL`, `info`),
+#' the calibration of dT rests on the temperature of that pixel alone,
+#' without the averaging of its noise. In the Cauquenes scene a single
+#' cold pixel at a forest edge left 16.5 % of the cells colder than the
+#' cold anchor, most with ETrF above 1.05
+#' (dev/verification/etrf-above-cold-anchor.md). The flag alone is easy to
+#' miss, so a warning of class `earthflux_anchor_single_pixel_warning` is
+#' emitted (fields `types`, `n_pixels`, `fraction_beyond`), with the
+#' fraction of the cells beyond each such anchor. No threshold: every
+#' single-pixel anchor warns. Nothing is changed.
+#'
+#' @param anchors The `earthflux_anchors` object of the final selection.
+#' @param beyond Named numeric (`cold`, `hot`): the fraction of the cells
+#'   with a datum surface temperature that are colder than the cold anchor
+#'   and hotter than the hot anchor; `NULL` to omit it.
+#' @param call The call to report.
+#' @return A list (recorded in `provenance$scene$anchor_pixels`):
+#'   `n_pixels` (named integer, `cold` and `hot`), `single_pixel`
+#'   (character, the classes with one pixel), `fraction_beyond` and
+#'   `warned`.
+#' @noRd
+workflow_anchor_pixels <- function(anchors, beyond = NULL, call = NULL) {
+  cp <- anchors$calibration_points
+  n <- stats::setNames(as.integer(cp$n_pixels), cp$type)
+  n <- n[intersect(c("cold", "hot"), names(n))]
+  single <- names(n)[n == 1L]
+  out <- list(n_pixels = n, single_pixel = single,
+              fraction_beyond = beyond, warned = length(single) > 0L)
+  if (out$warned) {
+    side <- c(cold = "colder", hot = "hotter")
+    detail <- if (is.null(beyond)) "" else {
+      parts <- sprintf("%.1f %% of the cells are %s than the %s anchor",
+                       100 * beyond[single], side[single], single)
+      paste0(" ", paste(parts, collapse = "; "), ".")
+    }
+    ef_warn(
+      sprintf(paste0("The %s anchor of the scene rests on a single pixel ",
+                     "(EF_ANCHOR_SINGLE_PIXEL): the calibration of dT ",
+                     "depends on the temperature of that pixel alone.%s ",
+                     "Check the anchor (`$anchors`) and the cells beyond ",
+                     "it (EF_H_DT_EXTRAPOLATED_COLD, ",
+                     "EF_H_DT_EXTRAPOLATED_HOT, EF_ET_ETRF_IMPLAUSIBLE; ",
+                     "`summary()`)."),
+              paste(single, collapse = " and "), detail),
+      class = "earthflux_anchor_single_pixel_warning",
+      types = single, n_pixels = n, fraction_beyond = beyond, call = call
+    )
+  }
+  out
 }
 
 #' Minimum momentum roughness length of a preset
@@ -511,6 +617,8 @@ workflow_metric <- function(x, preset, grid, scene) {
   etrf <- ef_etrf(et_inst, etr_inst, reference = preset$et$reference)
   eta <- ef_et_daily(etrf, etr_24, reference = preset$et$reference,
                      method = preset$et$method)
+  # ETrF above the threshold of the preset (M5-30), flagged, unchanged
+  em <- workflow_etrf_max(etrf, preset$et$etrf_max)
 
   # Flags of the core on terra cells, per layer ---------------------------------
   zu_flags <- ef_flags_combine(zf$flags)
@@ -522,6 +630,7 @@ workflow_metric <- function(x, preset, grid, scene) {
                                 nr, nc),
     h = workflow_cell_records(cal$flags, "h", nr, nc),
     eta_24 = workflow_cell_records(eta$flags, "eta_24", nr, nc),
+    etrf = workflow_cell_records(em$flags, "etrf", nr, nc),
     terrain = workflow_cell_records(rule$flags, "h", nr, nc)
   )
   evaluated <- unique(c(tau$provenance$flags_evaluated,
@@ -531,7 +640,8 @@ workflow_metric <- function(x, preset, grid, scene) {
                         zu_flags$evaluated,
                         ef_flags_evaluated(rule$flags),
                         cal$provenance$flags_evaluated,
-                        eta$provenance$flags_evaluated))
+                        eta$provenance$flags_evaluated,
+                        ef_flags_evaluated(em$flags)))
 
   layers <- list(
     eta_24 = eta$eta_24, etrf = etrf, et_inst = et_inst, le = le,
