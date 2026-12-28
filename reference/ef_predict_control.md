@@ -103,5 +103,5 @@ ef_predict_control(block_rows = 50,
                    wopt = list(datatype = "FLT8S"))
 #> <earthflux_predict_control>
 #> Mode: exact; block rows: 50; chunk rows: 10000
-#> Surface: /tmp/RtmpawDpeq/ta.tif; flags: /tmp/RtmpawDpeq/ta_flags.tif
+#> Surface: /tmp/RtmpGdF0ry/ta.tif; flags: /tmp/RtmpGdF0ry/ta_flags.tif
 ```

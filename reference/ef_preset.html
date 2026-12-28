@@ -191,7 +191,7 @@ California, Santa Barbara. NASA LP DAAC,
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu">ef_preset</span><span class="op">(</span><span class="st">"idaho2002_elev"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">p</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;earthflux_preset&gt; idaho2002_elev (version 5, CANDIDATA)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;earthflux_preset&gt; idaho2002_elev (version 6, CANDIDATA)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   SEBAL-Idaho 2002 forms with the elevation adjustments of appendix 12</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   of the manual (datum surface temperature with a lapse rate of 0.0065</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   K/m, cold-pixel temperature of the incoming longwave adjusted by</span>
@@ -266,12 +266,13 @@ California, Santa Barbara. NASA LP DAAC,
 <span class="r-out co"><span class="r-pr">#&gt;</span> ET:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   method                   etrf</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   reference                alfalfa</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   etrf_max                 1.1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Terrain rule:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   method                   anchor_elevation_range</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   max_elevation_difference 500</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   flag                     EF_H_TERRAIN_RULE_APPLIED</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   status                   CANDIDATA (M5-25)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Unverified elements (13): anchor_criteria, modis_albedo, modis_matching, lai_nonveg, reference_et_time, regionalization, era5, station_roughness, zom_floor, wind_time, flat_projection, view_angle, terrain_rule</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Unverified elements (14): anchor_criteria, modis_albedo, modis_matching, lai_nonveg, reference_et_time, regionalization, era5, station_roughness, zom_floor, wind_time, flat_projection, view_angle, etrf_max, terrain_rule</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Anchor criteria: x$anchors$criteria; relaxation: x$anchors$relax.</span>
 <span class="r-in"><span><span class="va">p</span><span class="op">$</span><span class="va">anchors</span><span class="op">$</span><span class="va">criteria</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;earthflux_anchor_criteria&gt; CANDIDATA - EarthFlux preset idaho2002 v2 (dev/specs/presets.md 4; DECISIONS.md M5-23): physical intent of Waters et al. (2002), pp. 23, 30-31 and appendix 7, with thresholds for 1 km MODIS pixels set from the Cauquenes and Maule scenes of 2019-02-15 (no primary source) </span>
@@ -284,7 +285,7 @@ California, Santa Barbara. NASA LP DAAC,
 <span class="r-out co"><span class="r-pr">#&gt;</span>  [4] "lai_nonveg"        "reference_et_time" "regionalization"  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  [7] "era5"              "station_roughness" "zom_floor"        </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [10] "wind_time"         "flat_projection"   "view_angle"       </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [13] "terrain_rule"     </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [13] "etrf_max"          "terrain_rule"     </span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

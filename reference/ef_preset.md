@@ -169,7 +169,7 @@ Other workflow functions:
 ``` r
 p <- ef_preset("idaho2002_elev")
 p
-#> <earthflux_preset> idaho2002_elev (version 5, CANDIDATA)
+#> <earthflux_preset> idaho2002_elev (version 6, CANDIDATA)
 #>   SEBAL-Idaho 2002 forms with the elevation adjustments of appendix 12
 #>   of the manual (datum surface temperature with a lapse rate of 0.0065
 #>   K/m, cold-pixel temperature of the incoming longwave adjusted by
@@ -244,12 +244,13 @@ p
 #> ET:
 #>   method                   etrf
 #>   reference                alfalfa
+#>   etrf_max                 1.1
 #> Terrain rule:
 #>   method                   anchor_elevation_range
 #>   max_elevation_difference 500
 #>   flag                     EF_H_TERRAIN_RULE_APPLIED
 #>   status                   CANDIDATA (M5-25)
-#> Unverified elements (13): anchor_criteria, modis_albedo, modis_matching, lai_nonveg, reference_et_time, regionalization, era5, station_roughness, zom_floor, wind_time, flat_projection, view_angle, terrain_rule
+#> Unverified elements (14): anchor_criteria, modis_albedo, modis_matching, lai_nonveg, reference_et_time, regionalization, era5, station_roughness, zom_floor, wind_time, flat_projection, view_angle, etrf_max, terrain_rule
 #> Anchor criteria: x$anchors$criteria; relaxation: x$anchors$relax.
 p$anchors$criteria
 #> <earthflux_anchor_criteria> CANDIDATA - EarthFlux preset idaho2002 v2 (dev/specs/presets.md 4; DECISIONS.md M5-23): physical intent of Waters et al. (2002), pp. 23, 30-31 and appendix 7, with thresholds for 1 km MODIS pixels set from the Cauquenes and Maule scenes of 2019-02-15 (no primary source) 
@@ -262,5 +263,5 @@ names(p$unverified)
 #>  [4] "lai_nonveg"        "reference_et_time" "regionalization"  
 #>  [7] "era5"              "station_roughness" "zom_floor"        
 #> [10] "wind_time"         "flat_projection"   "view_angle"       
-#> [13] "terrain_rule"     
+#> [13] "etrf_max"          "terrain_rule"     
 ```

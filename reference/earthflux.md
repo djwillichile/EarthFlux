@@ -131,18 +131,23 @@ An object of class `earthflux_result` (a list):
   derived for the scene (the LST product used and, with the automatic
   choice, the statistics of both candidates (`lst_choice`), the view
   angle of the LST (`view_angle`: median, threshold, flagged cells,
-  warning), overpass times, day and UTC offset of the daily reference
-  ET, regionalization method, datum elevation, the terrain rule: its
-  method, reference elevations (anchors of the preliminary selection and
-  the station), limit, kept range and the elevations of the final
-  anchors, ...), the counts of excluded cells (among them
-  `view_angle_high`, the cells of the AOI flagged
+  warning), the number of pixels of each anchor class (`anchor_pixels`:
+  `n_pixels`, `single_pixel`, `warned`), overpass times, day and UTC
+  offset of the daily reference ET, regionalization method, datum
+  elevation, the terrain rule: its method, reference elevations (anchors
+  of the preliminary selection and the station), limit, kept range and
+  the elevations of the final anchors, ...), the counts of excluded
+  cells (among them `view_angle_high`, the cells of the AOI flagged
   `EF_SURF_VIEW_ANGLE_HIGH`, `terrain_rule_excluded`, split into
   `terrain_rule_excluded_below` and `terrain_rule_excluded_above` the
-  range, and the cells raised to the minimum z_om), the MODIS granules,
-  the NASADEM tiles, the Open-Meteo request (without key) or the station
-  table, attributions, the codes evaluated, versions, the `future` plan
-  and timings.
+  range, and the cells raised to the minimum z_om) and of the cells
+  beyond the anchors (`ts_datum_valid`, `colder_than_cold_anchor` and
+  `hotter_than_hot_anchor`, the cells flagged
+  `EF_H_DT_EXTRAPOLATED_COLD` and `EF_H_DT_EXTRAPOLATED_HOT`, and
+  `etrf_above_max`, flagged `EF_ET_ETRF_IMPLAUSIBLE`), the MODIS
+  granules, the NASADEM tiles, the Open-Meteo request (without key) or
+  the station table, attributions, the codes evaluated, versions, the
+  `future` plan and timings.
 
 ## Details
 
@@ -176,9 +181,13 @@ station, the station; cells between the anchors are kept; the excluded
 cells are not computed, are `NA` in every layer and are flagged with
 `EF_H_TERRAIN_RULE_APPLIED`); (10) shortwave and longwave radiation, net
 radiation, soil heat flux; (11) boundary conditions at the anchors and
-calibration of dT; (12) LE, instantaneous ET, ETrF and daily ETa. Values
-are never filled or truncated: excluded or undefined cells are `NA` and
-flagged or counted.
+calibration of dT; a warning of class
+`earthflux_anchor_single_pixel_warning` is emitted when the cold or the
+hot anchor rests on a single pixel (decision M5-29); (12) LE,
+instantaneous ET, ETrF and daily ETa; the cells with ETrF above the
+threshold of the preset (1.1, `CANDIDATA`) are flagged
+`EF_ET_ETRF_IMPLAUSIBLE` (decision M5-30). Values are never filled or
+truncated: excluded or undefined cells are `NA` and flagged or counted.
 
 Errors: missing or unknown `preset` (`earthflux_missing_input`,
 `earthflux_unknown_method`), invalid inputs (`earthflux_input_error`),
